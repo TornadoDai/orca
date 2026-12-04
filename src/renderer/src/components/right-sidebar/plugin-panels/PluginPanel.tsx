@@ -23,6 +23,10 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 
 type PluginPanelProps = {
   tabKey: string
+  /** False while a kept panel is hidden behind another tab or a closed sidebar. */
+  visible?: boolean
+  /** Asks the host to close this hidden panel; it loads again when next shown. */
+  onEvict?: () => void
 }
 
 function PluginPanelMessage({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -33,7 +37,7 @@ function PluginPanelMessage({ children }: { children: React.ReactNode }): React.
   )
 }
 
-function PluginPanel({ tabKey }: PluginPanelProps): React.JSX.Element {
+function PluginPanel({ tabKey, visible = true, onEvict }: PluginPanelProps): React.JSX.Element {
   const t = useTranslate()
   const panels = usePluginPanels()
   const setPanelHealth = usePluginPanelsStore((state) => state.setPanelHealth)
@@ -55,6 +59,8 @@ function PluginPanel({ tabKey }: PluginPanelProps): React.JSX.Element {
     [panelShell]
   )
   const panelFrameKey = entry.status === 'ready' ? `${tabKey}:${entry.revision}` : null
+  // Why evict rather than remount: a hidden guest must stay the document the person last saw.
+  const onGuestGone = visible ? remountGone : onEvict
   const { onFrameLoad } = usePluginFrameHost({
     surface: 'panel',
     frameRef,
@@ -62,8 +68,24 @@ function PluginPanel({ tabKey }: PluginPanelProps): React.JSX.Element {
     frameKey: declarative ? null : panelFrameKey,
     sessionToken: entry.status === 'ready' ? entry.sessionToken : null,
     onUnresponsive: markUnresponsive,
-    onGuestGone: remountGone
+    onGuestGone,
+    visible
   })
+
+  // A hidden panel is kept only while it is ready with the document it showed; anything else
+  // (an error, a suspension, a new revision) closes it, so showing it again loads it fresh.
+  const shownFrameKeyRef = useRef(panelFrameKey)
+  useEffect(() => {
+    if (visible) {
+      shownFrameKeyRef.current = panelFrameKey
+    } else if (
+      declarative ||
+      panelFrameKey === null ||
+      panelFrameKey !== shownFrameKeyRef.current
+    ) {
+      onEvict?.()
+    }
+  }, [declarative, onEvict, panelFrameKey, visible])
 
   useEffect(() => {
     if (entry.status === 'ready') {
