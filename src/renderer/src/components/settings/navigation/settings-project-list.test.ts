@@ -4,10 +4,12 @@ import { projectHostSetupProjectionFromRepos } from '../../../../../shared/proje
 import {
   buildSettingsProjectList,
   getSettingsEntryHostSelection,
-  getSettingsProjectHostRepo,
+  getSettingsProjectHostRepo
+} from './settings-project-list'
+import {
   getSettingsProjectNameSuffixes,
   groupSettingsCheckoutsByHost
-} from './settings-project-list'
+} from './settings-checkout-list'
 
 const upstream = { owner: 'example', repo: 'orca' }
 const local: Repo = {

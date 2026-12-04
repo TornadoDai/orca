@@ -9,10 +9,8 @@ import {
 } from '@/components/settings/plugins/plugins-search'
 import { getPrivacyPaneSearchEntries } from '@/components/settings/privacy/privacy-search'
 import { getRepositoryPaneSearchEntries } from '@/components/settings/repository/repository-search'
-import {
-  buildSettingsProjectList,
-  groupSettingsCheckoutsByHost
-} from '@/components/settings/navigation/settings-project-list'
+import { buildSettingsProjectList } from '@/components/settings/navigation/settings-project-list'
+import { groupSettingsCheckoutsByHost } from './settings-checkout-list'
 import { getSshPaneSearchEntries } from '@/components/settings/ssh/ssh-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'

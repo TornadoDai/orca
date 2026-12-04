@@ -19,18 +19,21 @@ import { Button } from '../../../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { SettingsGroup, SETTINGS_GROUP_ROW_BLEED_CLASS } from '../../section-layout/SettingsGroup'
 import { matchesRepositoryIdentitySearch } from '../identity/repository-identity-search'
+import { getSettingsSetupCheckoutKey } from '../../navigation/settings-project-list'
 import {
   getSettingsCheckoutFolderName,
   getSettingsCheckoutHostId,
-  getSettingsSetupCheckoutKey,
   groupSettingsCheckoutsByHost
-} from '../../navigation/settings-project-list'
+} from '../../navigation/settings-checkout-list'
 import { RepositoryRemoveProjectSection } from '../RepositoryRemoveProjectSection'
 import { buildSetupHostOptions, getSetupStateLabel } from './repository-host-setup-options'
 import { RepositoryHostSetupActions } from './RepositoryHostSetupActions'
 import { selectRuntimeAwareSshStatus } from '@/store/slices/ssh/runtime-environment-ssh-selectors'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
-import { selectSettingsCheckoutHostLabel, SettingsCheckoutHostIcon } from './SettingsCheckoutHost'
+import {
+  selectSettingsCheckoutHostLabel,
+  SettingsCheckoutHostIcon
+} from '../../navigation/SettingsProjectNavRow'
 
 export function RepositoryCheckoutsSection({
   repo,

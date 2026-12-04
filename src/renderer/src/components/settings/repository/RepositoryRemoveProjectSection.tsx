@@ -7,10 +7,8 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
-import {
-  getSettingsCheckoutFolderName,
-  type SettingsProjectRemovalScope
-} from '../navigation/settings-project-list'
+import { type SettingsProjectRemovalScope } from '../navigation/settings-project-list'
+import { getSettingsCheckoutFolderName } from '../navigation/settings-checkout-list'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import {

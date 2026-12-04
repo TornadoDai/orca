@@ -1,5 +1,5 @@
 import { cancelSettingsListReveal } from '../section-layout/settings-list-scroll'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { SettingsNavGroup } from '@/components/settings/navigation/settings-navigation-types'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -27,6 +27,8 @@ export function useSettingsNavigationActions(
     | 'setMcpServerSubPage'
     | 'activeSectionId'
     | 'setActiveSectionId'
+    | 'settingsProjectList'
+    | 'settingsNavigationTarget'
     | 'setSettingsProjectHostSelection'
     | 'setPendingNavRequestTick'
     | 'setSettingsSearchQuery'
@@ -41,6 +43,8 @@ export function useSettingsNavigationActions(
     setGeneralSubPage,
     setMcpServerSubPage,
     setActiveSectionId,
+    settingsNavigationTarget,
+    settingsProjectList,
     setSettingsProjectHostSelection,
     setPendingNavRequestTick,
     setSettingsSearchQuery,
@@ -56,6 +60,28 @@ export function useSettingsNavigationActions(
     pendingFocusTargetRef,
     pendingFocusWatchRef
   } = interactions
+
+  const activeProjectRef = useRef<{ sectionId: string; selectionKey: string } | null>(null)
+  useEffect(() => {
+    const project = settingsProjectList.find(
+      (entry) => `repo-${entry.representativeRepoId}` === activeSectionId
+    )
+    if (project) {
+      activeProjectRef.current = { sectionId: activeSectionId, selectionKey: project.selectionKey }
+      return
+    }
+    // If the representative was removed, keep the page on its surviving checkouts.
+    const previous = activeProjectRef.current
+    if (previous?.sectionId === activeSectionId && !settingsNavigationTarget) {
+      const surviving = settingsProjectList.find(
+        (entry) => entry.selectionKey === previous.selectionKey
+      )
+      if (surviving) {
+        setActiveSectionId(`repo-${surviving.representativeRepoId}`)
+      }
+    }
+  }, [activeSectionId, setActiveSectionId, settingsNavigationTarget, settingsProjectList])
+
   const scrollToSection = useCallback(
     async (sectionId: string, checkout?: SettingsProjectHostSelection): Promise<void> => {
       if (sectionId !== activeSectionId && !(await confirmDiscardSourceControlAiPromptChanges())) {

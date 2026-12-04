@@ -14,13 +14,15 @@ import { RepoIconGlyph } from '../../repo/repo-icon'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import {
-  getSettingsCheckoutFolderName,
-  getSettingsCheckoutHostId,
   getSettingsSetupCheckoutKey,
-  groupSettingsCheckoutsByHost,
   type SettingsProject,
   type SettingsProjectHostSelection
 } from './settings-project-list'
+import {
+  getSettingsCheckoutFolderName,
+  getSettingsCheckoutHostId,
+  groupSettingsCheckoutsByHost
+} from './settings-checkout-list'
 
 export function SettingsCheckoutHostIcon({
   setup
