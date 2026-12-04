@@ -9,11 +9,17 @@ import {
   antigravityOrchestrationSandboxBypassRule,
   windowsSandboxCliEscalationRule
 } from '../../../../../../../shared/cli/windows-sandbox-cli-escalation'
-import { buildWindowsDispatchBriefPointer } from '../../../../../../../shared/orchestration/workers/dispatch-brief-pointer'
+import {
+  buildWindowsDispatchBriefPointer,
+  getOrcaDispatchBriefPointerDispatchId
+} from '../../../../../../../shared/orchestration/workers/dispatch-brief-pointer'
 import { OrcaRuntimeService } from '../../../../../orca-runtime'
 import { OrchestrationDb } from '../../../../../orchestration/db/orchestration-db'
 import { deliverStoredDispatchBrief } from '../../../../../orchestration/workers/launch/dispatch-brief-delivery'
-import { buildWindowsDispatchBriefPointerWithHint } from '../../../../../orchestration/workers/launch/windows-brief-pointer-sandbox-hint'
+import {
+  WINDOWS_DISPATCH_BRIEF_POINTER_ALLOWED_HINTS,
+  buildWindowsDispatchBriefPointerWithHint
+} from '../../../../../orchestration/workers/launch/windows-brief-pointer-sandbox-hint'
 import { TerminalWorkerTurnStops } from '../../../../../orchestration/workers/turn-stops/terminal-worker-turn-stops'
 import { createWorkerLaunchReceipt } from './launch/worker-launch-preferences'
 import { resolveWindowsWorkerStartupPrompt } from './launch/windows-worker-startup-prompt'
@@ -162,11 +168,24 @@ describe('Windows worker task delivery follow-ups (STA-22777)', () => {
       })
     ).resolves.toBe(expectedSandboxedAgy)
 
-    // Hinted pointers carry and tokenize cleanly on PowerShell and cmd.exe.
+    // Hinted pointers carry and tokenize cleanly on PowerShell and cmd.exe, and match main-process allowed hints only.
     for (const [agent, hintedPointer] of [
       ['codex', expectedSandboxedCodex],
       ['antigravity', expectedSandboxedAgy]
     ] as const) {
+      expect(
+        getOrcaDispatchBriefPointerDispatchId(
+          hintedPointer,
+          WINDOWS_DISPATCH_BRIEF_POINTER_ALLOWED_HINTS
+        )
+      ).toBe(DISPATCH_ID)
+      expect(getOrcaDispatchBriefPointerDispatchId(hintedPointer)).toBeNull()
+      expect(
+        getOrcaDispatchBriefPointerDispatchId(
+          `${hintedPointer} Extra spoofed instruction.`,
+          WINDOWS_DISPATCH_BRIEF_POINTER_ALLOWED_HINTS
+        )
+      ).toBeNull()
       for (const shell of ['powershell', 'cmd'] as const) {
         const offered = planStartupWithPromptCandidate(
           {

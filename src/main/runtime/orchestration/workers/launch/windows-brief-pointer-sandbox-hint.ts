@@ -16,6 +16,25 @@ const ANTIGRAVITY_BRIEF_BYPASS_COMMANDS = [
   ...ANTIGRAVITY_ORCHESTRATION_BYPASS_COMMANDS
 ] as const
 
+const BRIEF_POINTER_CLIS = ['orca', 'orca-dev', 'orca-ide'] as const
+
+/** Exact sandbox hint sentence appended to a Windows brief pointer for `cli` and `sandboxHint`. */
+export function windowsDispatchBriefPointerSandboxHintText(
+  cli: (typeof BRIEF_POINTER_CLIS)[number],
+  sandboxHint: WindowsDispatchBriefSandboxHint
+): string {
+  return sandboxHint === 'windows-codex'
+    ? windowsSandboxCliEscalationRule(cli, 'worker_done')
+    : antigravityOrchestrationSandboxBypassRule(cli, ANTIGRAVITY_BRIEF_BYPASS_COMMANDS)
+}
+
+/** Exact set of trailing sandbox hint sentences main-process pointer matchers may accept. */
+export const WINDOWS_DISPATCH_BRIEF_POINTER_ALLOWED_HINTS: readonly string[] =
+  BRIEF_POINTER_CLIS.flatMap((cli) => [
+    windowsDispatchBriefPointerSandboxHintText(cli, 'windows-codex'),
+    windowsDispatchBriefPointerSandboxHintText(cli, 'antigravity')
+  ])
+
 /** Emit a sandbox hint only for agents that need one on Windows and are not running on Full access. */
 export function resolveWindowsBriefPointerSandboxHint(args: {
   agent?: string | null
@@ -35,15 +54,11 @@ export function resolveWindowsBriefPointerSandboxHint(args: {
 /** Build the single-line Windows brief pointer, optionally appending the reused sandbox sentence. */
 export function buildWindowsDispatchBriefPointerWithHint(
   dispatchId: string,
-  cli: 'orca' | 'orca-dev' | 'orca-ide' = 'orca',
+  cli: (typeof BRIEF_POINTER_CLIS)[number] = 'orca',
   sandboxHint?: WindowsDispatchBriefSandboxHint
 ): string {
   const base = buildWindowsDispatchBriefPointer(dispatchId, cli)
-  if (sandboxHint === 'windows-codex') {
-    return `${base} ${windowsSandboxCliEscalationRule(cli, 'worker_done')}`
-  }
-  if (sandboxHint === 'antigravity') {
-    return `${base} ${antigravityOrchestrationSandboxBypassRule(cli, ANTIGRAVITY_BRIEF_BYPASS_COMMANDS)}`
-  }
-  return base
+  return sandboxHint
+    ? `${base} ${windowsDispatchBriefPointerSandboxHintText(cli, sandboxHint)}`
+    : base
 }
