@@ -65,6 +65,7 @@ export function useSettingsRepoScrollEffects(
     setPendingNavRequestTick,
     setRepoHooksMap,
     setSettingsSearchQuery,
+    settingsProjectList,
     settingsSearchQuery
   } = model
   const {
@@ -82,6 +83,7 @@ export function useSettingsRepoScrollEffects(
   const [unreadHooksRetryTick, setUnreadHooksRetryTick] = useState(0)
   // On a retry, only repos whose distro refused the last check are asked again.
   const unreadHooksRef = useRef<ReadonlySet<string> | null>(null)
+  const previousProjectRef = useRef<{ sectionId: string; selectionKey: string } | null>(null)
 
   useEffect(() => {
     const repoHostIdentitySet = new Set<string>(repos.map(getRepoHostIdentity))
@@ -295,8 +297,30 @@ export function useSettingsRepoScrollEffects(
       return
     }
 
+    const activeProject = settingsProjectList.find(
+      (project) => `repo-${project.representativeRepoId}` === activeSectionId
+    )
+    if (activeProject) {
+      previousProjectRef.current = {
+        sectionId: activeSectionId,
+        selectionKey: activeProject.selectionKey
+      }
+    }
     if (!visibleSectionIds.has(activeSectionId) && visibleNavSections.length > 0) {
-      setActiveSectionId(getFallbackVisibleSection(visibleNavSections)?.id ?? activeSectionId)
+      // A removed representative does not close the page while the group has another checkout.
+      const previousProject = previousProjectRef.current
+      const survivingProject =
+        previousProject?.sectionId === activeSectionId
+          ? settingsProjectList.find(
+              (project) => project.selectionKey === previousProject.selectionKey
+            )
+          : undefined
+      const survivingSectionId = survivingProject && `repo-${survivingProject.representativeRepoId}`
+      setActiveSectionId(
+        survivingSectionId && visibleSectionIds.has(survivingSectionId)
+          ? survivingSectionId
+          : (getFallbackVisibleSection(visibleNavSections)?.id ?? activeSectionId)
+      )
     }
   }, [
     activeSectionId,
@@ -314,6 +338,7 @@ export function useSettingsRepoScrollEffects(
     setActiveSectionId,
     setPendingNavRequestTick,
     setSettingsSearchQuery,
+    settingsProjectList,
     settingsSearchQuery,
     visibleSectionIds,
     visibleNavSections

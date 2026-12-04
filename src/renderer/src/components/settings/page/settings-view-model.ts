@@ -12,6 +12,11 @@ import {
 } from '../navigation/settings-navigation-foundations'
 import { cancelPendingSettingsTargetFocus } from '../navigation/settings-target-focus'
 import type { SettingsSearchResult } from '../navigation/settings-search-results'
+import {
+  getSettingsEntryHostSelection,
+  getSettingsProjectSelectedSetup,
+  type SettingsProjectHostSelection
+} from '../navigation/settings-project-list'
 
 export function useSettingsNavigationActions(
   model: Pick<
@@ -22,6 +27,7 @@ export function useSettingsNavigationActions(
     | 'setMcpServerSubPage'
     | 'activeSectionId'
     | 'setActiveSectionId'
+    | 'setSettingsProjectHostSelection'
     | 'setPendingNavRequestTick'
     | 'setSettingsSearchQuery'
     | 'settingsSearchQuery'
@@ -35,6 +41,7 @@ export function useSettingsNavigationActions(
     setGeneralSubPage,
     setMcpServerSubPage,
     setActiveSectionId,
+    setSettingsProjectHostSelection,
     setPendingNavRequestTick,
     setSettingsSearchQuery,
     settingsSearchQuery,
@@ -50,7 +57,7 @@ export function useSettingsNavigationActions(
     pendingFocusWatchRef
   } = interactions
   const scrollToSection = useCallback(
-    async (sectionId: string): Promise<void> => {
+    async (sectionId: string, checkout?: SettingsProjectHostSelection): Promise<void> => {
       if (sectionId !== activeSectionId && !(await confirmDiscardSourceControlAiPromptChanges())) {
         return
       }
@@ -72,6 +79,9 @@ export function useSettingsNavigationActions(
       setGeneralSubPage(null)
       setMcpServerSubPage(null)
       releaseNativeAccounts()
+      if (checkout) {
+        setSettingsProjectHostSelection(checkout.selectionKey, checkout.hostId, checkout.setupId)
+      }
       setActiveSectionId(sectionId)
     },
     [
@@ -85,6 +95,7 @@ export function useSettingsNavigationActions(
       pendingFocusTargetRef,
       pendingFocusWatchRef,
       setActiveSectionId,
+      setSettingsProjectHostSelection,
       setGeneralSubPage,
       setMcpServerSubPage,
       setHighlightedSettingsTarget,
@@ -153,7 +164,15 @@ export function useSettingsNavigationActions(
 export type SettingsNavigationActions = ReturnType<typeof useSettingsNavigationActions>
 
 export function buildSettingsViewModel(
-  model: Pick<SettingsStoreModel, 'repos' | 'settingsSearchQuery' | 'activeSectionId'>,
+  model: Pick<
+    SettingsStoreModel,
+    | 'repos'
+    | 'settingsSearchQuery'
+    | 'activeSectionId'
+    | 'settingsProjectList'
+    | 'settingsProjectHostSelection'
+    | 'settingsProjectSetupSelection'
+  >,
   navigation: Pick<SettingsNavigationModel, 'visibleNavSections' | 'neededSectionIds'>,
   t: Translate = translate
 ) {
@@ -171,6 +190,20 @@ export function buildSettingsViewModel(
       sections: generalNavSections.filter((section) => section.group === group.id)
     }))
     .filter((group) => group.sections.length > 0 || group.id === 'setup')
+  const projectBySection = new Map(
+    model.settingsProjectList.map((project) => [`repo-${project.representativeRepoId}`, project])
+  )
+  const activeProject = projectBySection.get(model.activeSectionId)
+  const selection = activeProject
+    ? getSettingsEntryHostSelection(
+        activeProject,
+        model.settingsProjectHostSelection,
+        model.settingsProjectSetupSelection
+      )
+    : undefined
+  const activeCheckout = activeProject
+    ? getSettingsProjectSelectedSetup(activeProject.setups, selection?.hostId, selection?.setupId)
+    : undefined
   const repoNavSections = navigation.visibleNavSections
     .filter((section) => section.group === 'repositories')
     .map((section) => {
@@ -178,9 +211,10 @@ export function buildSettingsViewModel(
       return {
         ...section,
         badgeColor: repo?.badgeColor,
-        isRemote: !!repo?.connectionId,
         repoIcon: repo?.repoIcon,
-        upstream: repo?.upstream
+        upstream: repo?.upstream,
+        project: projectBySection.get(section.id),
+        activeCheckout: section.id === model.activeSectionId ? activeCheckout : undefined
       }
     })
   const isSectionMounted = (sectionId: string): boolean =>

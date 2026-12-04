@@ -2287,6 +2287,14 @@
         "open": "Open {{file}}"
       },
       "unreadable": "Saved sign-in or key can’t be opened on this computer"
+    },
+    "projects": {
+      "showCheckouts": "Show checkouts for {{name}}",
+      "addToAnotherHost": "Add to another host…",
+      "checkouts": "Checkouts",
+      "hostConnecting": "Connecting",
+      "cancelHostSetup": "Cancel host setup",
+      "removeCheckout": "Remove checkout {{path}}"
     }
   },
   "menu": {
@@ -10318,17 +10326,11 @@
           "removeProjectKeepCheckouts": "Remove this project from Orca. Checkouts that have their own settings stay.",
           "ee5a290616": "Opened as folder. Git features are unavailable for this workspace.",
           "323debba71": "Type:",
-          "availableHostsDescription": "Hosts where this project is set up.",
-          "availableHostsHelp": "Project paths and worktree settings are host-specific; creating a workspace can target any ready setup.",
-          "viewingHost": "Viewing host",
-          "currentSetup": "Current",
           "hostSetupStateReady": "Ready",
           "hostSetupStateNotSetUp": "Not set up",
           "hostSetupStateSettingUp": "Setting up",
           "hostSetupStateError": "Error",
           "hostSetupStateUnsupported": "Unsupported",
-          "setupPathPending": "Path pending",
-          "openSetup": "Open",
           "removeSetup": "Remove",
           "hostSetupBlockedVersion": "Orca server version is incompatible",
           "hostSetupMissingCapability": "Update Orca on this host to set up projects",
@@ -10346,9 +10348,6 @@
           "creatingPendingSetup": "Adding...",
           "499a437335": "Identity",
           "hostSetupCheckingCapability": "Checking host capabilities",
-          "hostAvailability": "Host availability",
-          "hostAvailabilityHelp": "Add this same project on another connected host.",
-          "addToAnotherHost": "Add to another host",
           "addProjectHost": "Add project to host",
           "addProjectHostHelp": "Choose where this project should also be available.",
           "closeHostSetup": "Close",
@@ -10368,7 +10367,6 @@
           "hostStateUnknown": "Unknown",
           "nestedHostLabel": "{{value0}} via {{value1}}",
           "hostStateWorkspaceWindowClosed": "Workspace window closed",
-          "hostWorkspaceWindowClosedHelp": "The server is reachable but its Orca window is closed. Open Orca on {{value0}} to use this setup.",
           "externalWorktrees": "External worktrees",
           "externalWorktreesDescription": "Override whether worktrees created outside Orca appear for this project.",
           "externalWorktreesInherited": "Using global: {{value0}}",
@@ -10381,7 +10379,6 @@
           "04eebebbea": "Remove project",
           "38df44846b": "Default worktree base",
           "077dc18a4a": "Use global",
-          "82733ff808": "Available hosts",
           "5ff7788414": "Worktree location",
           "e856e61455": "Project icon"
         },

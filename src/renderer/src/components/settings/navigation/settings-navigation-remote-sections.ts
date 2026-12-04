@@ -9,7 +9,10 @@ import {
 } from '@/components/settings/plugins/plugins-search'
 import { getPrivacyPaneSearchEntries } from '@/components/settings/privacy/privacy-search'
 import { getRepositoryPaneSearchEntries } from '@/components/settings/repository/repository-search'
-import { buildSettingsProjectList } from '@/components/settings/navigation/settings-project-list'
+import {
+  buildSettingsProjectList,
+  groupSettingsCheckoutsByHost
+} from '@/components/settings/navigation/settings-project-list'
 import { getSshPaneSearchEntries } from '@/components/settings/ssh/ssh-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -186,10 +189,11 @@ export function buildProjectSettingsSections(
     ...buildSettingsProjectList(repos, projectGrouping).map((settingsProject) => {
       const { project, representativeRepoId, setups, checkoutLabel } = settingsProject
       const representativeRepo = reposById.get(representativeRepoId) ?? repos[0]
+      const hostCount = groupSettingsCheckoutsByHost(setups).length
       const hostSummary =
-        setups.length > 1
+        hostCount > 1
           ? t('auto.hooks.useSettingsNavigationMetadata.projectHostsSummary', '{{value0}} hosts', {
-              value0: setups.length
+              value0: hostCount
             })
           : (setups[0]?.path ?? representativeRepo.path)
       return {

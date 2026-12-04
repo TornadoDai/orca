@@ -298,8 +298,6 @@ export function getRepositoryPaneSearchMetadata(
     sharedPaths: worktrees?.sharedPaths ?? [],
     sourceControlAi: parts.sourceControlAi ?? [],
     mcp: parts.mcp ?? [],
-    hooks: parts.hooks ?? [],
-    // Host setups has no indexed descriptor; keep its existing empty-query admission.
-    hostSetups: [] satisfies SettingsSearchEntry[]
+    hooks: parts.hooks ?? []
   }
 }

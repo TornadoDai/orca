@@ -7,7 +7,11 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { projectHostSetupProjectionFromRepos } from '../../../../../shared/project/host-setup/project-host-setup-projection'
 import { getRepoHostIdentityForParts } from '../../../../../shared/repository/repo-host-identity'
-import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
+import {
+  getRuntimePathBasename,
+  normalizeRuntimePathForComparison
+} from '../../../../../shared/file-access/cross-platform-path'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import {
   buildProjectGroupingIndex,
   isCheckoutScopedProjectSetup,
@@ -50,8 +54,13 @@ export function getSettingsEntryHostSelection(
     }
     const hostId = hostSelection[key]
     const setupId = setupSelection[key]
-    if (setups.some((setup) => setup.hostId === hostId && (!setupId || setup.id === setupId))) {
-      return { hostId, setupId }
+    const setup = setups.find(
+      (candidate) =>
+        candidate.hostId === hostId &&
+        (!setupId || candidate.id === setupId || candidate.repoId === setupId)
+    )
+    if (setup) {
+      return { hostId, setupId: setup.id }
     }
   }
   return { hostId: undefined, setupId: undefined }
@@ -89,16 +98,21 @@ export function getSettingsProjectRepresentativeRepoId(
   return lowest
 }
 
-/** Match sidebar clone splitting; derive navigation and panes from the same repo list. */
+/** Settings uses Combine before the default changes in the workspace sidebar. */
 export function buildSettingsProjectList(
   repos: readonly Repo[],
   projectGrouping?: ProjectGroupingModel
 ): SettingsProject[] {
   const projection = projectHostSetupProjectionFromRepos(repos)
   const projectById = new Map(projection.projects.map((project) => [project.id, project]))
-  const groupingIndex = buildProjectGroupingIndex(
-    projectGrouping ?? { projects: projection.projects, projectHostSetups: projection.setups }
-  )
+  const groupingIndex = buildProjectGroupingIndex({
+    projects: projectGrouping?.projects ?? projection.projects,
+    projectHostSetups: projectGrouping?.projectHostSetups ?? projection.setups,
+    groupingSettings: {
+      ...projectGrouping?.groupingSettings,
+      mode: projectGrouping?.groupingSettings?.mode ?? 'repository'
+    }
+  })
   const suppliedSetupByCheckout = new Map(
     projectGrouping?.projectHostSetups.map((setup) => [getSettingsSetupCheckoutKey(setup), setup])
   )
@@ -117,21 +131,26 @@ export function buildSettingsProjectList(
           )
           .map((setup) => setup.repoId)
   )
-  for (const setup of projection.setups) {
-    const project = projectById.get(setup.projectId)
+  for (const derivedSetup of projection.setups) {
+    const setup =
+      suppliedSetupByCheckout.get(getSettingsSetupCheckoutKey(derivedSetup)) ?? derivedSetup
+    const project = projectById.get(derivedSetup.projectId)
     if (!project) {
       continue
     }
-    const checkoutScoped = checkoutRepoIds.has(setup.repoId)
-    const key = checkoutScoped ? getCheckoutSelectionKey(project.id, setup.repoId) : project.id
+    const checkoutScoped = !isFolderRepo(derivedSetup) && checkoutRepoIds.has(setup.repoId)
+    const projectId = isFolderRepo(derivedSetup) ? `repo:${setup.repoId}` : project.id
+    const key = checkoutScoped ? getCheckoutSelectionKey(projectId, setup.repoId) : projectId
     const entry = entriesByKey.get(key)
     if (entry) {
       entry.setups.push(setup)
     } else {
       entriesByKey.set(key, {
-        projectId: project.id,
+        projectId,
         selectionKey: key,
-        project,
+        project: isFolderRepo(derivedSetup)
+          ? { ...project, displayName: setup.displayName }
+          : project,
         setups: [setup],
         ...(checkoutScoped ? { checkoutLabel: setup.displayName } : {})
       })
@@ -151,8 +170,62 @@ export function buildSettingsProjectList(
   }))
 }
 
-function getSettingsSetupCheckoutKey(setup: ProjectHostSetup): string {
+export function getSettingsSetupCheckoutKey(setup: ProjectHostSetup): string {
   return `${getRepoHostIdentityForParts(setup.repoId, setup.hostId)}\0${normalizeRuntimePathForComparison(setup.path.trim())}`
+}
+
+export function getSettingsCheckoutFolderName(setup: ProjectHostSetup): string {
+  return getRuntimePathBasename(setup.path) || setup.displayName
+}
+
+export function getSettingsCheckoutHostId(setup: ProjectHostSetup): ExecutionHostId {
+  return setup.executionHostId ?? setup.hostId
+}
+
+export function getSettingsProjectNameSuffixes(
+  entries: readonly { id: string; title: string; setup: ProjectHostSetup; host: string }[]
+): Map<string, string> {
+  const hosts = new Map<string, number>()
+  const folders = new Map<string, number>()
+  const hostKey = (entry: (typeof entries)[number]): string => `${entry.title}\0${entry.host}`
+  const folderKey = (entry: (typeof entries)[number]): string =>
+    `${hostKey(entry)}\0${getSettingsCheckoutFolderName(entry.setup)}`
+  for (const entry of entries) {
+    hosts.set(hostKey(entry), (hosts.get(hostKey(entry)) ?? 0) + 1)
+    folders.set(folderKey(entry), (folders.get(folderKey(entry)) ?? 0) + 1)
+  }
+  return new Map(
+    entries.map((entry) => [
+      entry.id,
+      hosts.get(hostKey(entry)) === 1
+        ? entry.host
+        : folders.get(folderKey(entry)) === 1 &&
+            getSettingsCheckoutFolderName(entry.setup) !== entry.title
+          ? getSettingsCheckoutFolderName(entry.setup)
+          : entry.setup.path
+    ])
+  )
+}
+
+/** Keep every checkout under its host, including SSH targets reached through a paired server. */
+export function groupSettingsCheckoutsByHost(
+  setups: readonly ProjectHostSetup[]
+): ProjectHostSetup[][] {
+  const groups = new Map<string, ProjectHostSetup[]>()
+  for (const setup of setups) {
+    const key = JSON.stringify([
+      setup.hostId,
+      getSettingsCheckoutHostId(setup),
+      setup.runtimeOwnerEnvironmentId
+    ])
+    const group = groups.get(key)
+    if (group) {
+      group.push(setup)
+    } else {
+      groups.set(key, [setup])
+    }
+  }
+  return [...groups.values()]
 }
 
 /** Validate saved host selection against live setups; fall back to local, ready, then first. */
@@ -277,22 +350,32 @@ export function getSettingsProjectHostRepo(
   selectedHostId: ExecutionHostId | undefined,
   selectedSetupId?: string
 ): Repo | undefined {
-  const effectiveHostId = resolveEffectiveProjectHost(settingsProject.setups, selectedHostId)
-  if (!effectiveHostId) {
+  const effectiveSetup = getSettingsProjectSelectedSetup(
+    settingsProject.setups,
+    selectedHostId,
+    selectedSetupId
+  )
+  if (!effectiveSetup) {
     return undefined
   }
-  const effectiveSetup =
-    settingsProject.setups.find(
-      (setup) => setup.id === selectedSetupId && setup.hostId === effectiveHostId
-    ) ??
-    settingsProject.setups.find((setup) => setup.hostId === effectiveHostId) ??
-    settingsProject.setups[0]
   return (
     repos.find(
       (repo) =>
-        repo.id === effectiveSetup.repoId && getRepoExecutionHostId(repo) === effectiveHostId
+        repo.id === effectiveSetup.repoId && getRepoExecutionHostId(repo) === effectiveSetup.hostId
     ) ??
     repos.find((repo) => repo.id === effectiveSetup.repoId) ??
     repos.find((repo) => repo.id === settingsProject.representativeRepoId)
+  )
+}
+
+export function getSettingsProjectSelectedSetup(
+  setups: readonly ProjectHostSetup[],
+  selectedHostId: ExecutionHostId | undefined,
+  selectedSetupId: string | undefined
+): ProjectHostSetup | undefined {
+  const effectiveHostId = resolveEffectiveProjectHost(setups, selectedHostId)
+  return (
+    setups.find((setup) => setup.id === selectedSetupId && setup.hostId === effectiveHostId) ??
+    setups.find((setup) => setup.hostId === effectiveHostId)
   )
 }
