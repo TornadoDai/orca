@@ -42,7 +42,7 @@ export function findOrcaDispatchPreambleStart(value: string): number {
 
 function skipTrimWhitespace(value: string, from: number, scanEnd: number): number {
   let index = from
-  while (index < scanEnd && /\s/.test(value[index])) {
+  while (index < scanEnd && isEcmaTrimWhitespace(value.charCodeAt(index))) {
     index++
   }
   return index
@@ -67,7 +67,18 @@ export function compactDispatchPromptForStatus(
   }
   const scan = value.slice(start, Math.min(value.length, ORCA_DISPATCH_STATUS_SOURCE_SCAN_LIMIT))
 
-  const taskId = /Your task ID is:\s*(\S+)/.exec(scan)?.[1] ?? ''
+  let taskId = ''
+  const idMarkerIndex = scan.indexOf(ORCA_DISPATCH_STATUS_TASK_ID_MARKER)
+  if (idMarkerIndex !== -1) {
+    const afterId = scan.slice(idMarkerIndex + ORCA_DISPATCH_STATUS_TASK_ID_MARKER.length)
+    let idStart = 0
+    while (idStart < afterId.length && isEcmaTrimWhitespace(afterId.charCodeAt(idStart))) {
+      idStart++
+    }
+    const idRest = afterId.slice(idStart)
+    const idEnd = idRest.search(/\s/)
+    taskId = (idEnd === -1 ? idRest : idRest.slice(0, idEnd)).trim()
+  }
 
   let taskBody = ''
   const taskMarkerIndex = findOrcaDispatchTaskMarkerIndex(scan)
@@ -99,13 +110,26 @@ export function compactDispatchPromptForStatus(
 /** Require standalone === TASK === in multiline preambles because repository-controlled commit subjects may quote it.
  * Normalized single-line previews retain inline markers for idempotent cross-hop/UI reads. */
 export function findOrcaDispatchTaskMarkerIndex(value: string): number {
-  const standalone = /(?:^|[\r\n])=== TASK ===(?=[\r\n]|$)/.exec(value)
-  if (standalone) {
-    return standalone.index + (standalone[0][0] === '=' ? 0 : 1)
+  let searchFrom = 0
+  while (searchFrom < value.length) {
+    const markerIndex = value.indexOf(ORCA_DISPATCH_STATUS_TASK_MARKER, searchFrom)
+    if (markerIndex === -1) {
+      break
+    }
+    const markerEnd = markerIndex + ORCA_DISPATCH_STATUS_TASK_MARKER.length
+    const startsLine = markerIndex === 0 || isLineBreak(value.charCodeAt(markerIndex - 1))
+    const endsLine = markerEnd === value.length || isLineBreak(value.charCodeAt(markerEnd))
+    if (startsLine && endsLine) {
+      return markerIndex
+    }
+    searchFrom = markerEnd
   }
+
   // Already-normalized dispatch previews are single-line and intentionally
   // carry the marker inline; normalization must stay idempotent across hops.
-  return /[\r\n]/.test(value) ? -1 : value.indexOf(ORCA_DISPATCH_STATUS_TASK_MARKER)
+  return value.includes('\n') || value.includes('\r')
+    ? -1
+    : value.indexOf(ORCA_DISPATCH_STATUS_TASK_MARKER)
 }
 
 /** Offset into the original task input; detection is bounded, the authored suffix is not. */
@@ -122,7 +146,11 @@ export function orcaDispatchTaskBodyOffset(value: string): number | undefined {
   }
   let offset = start + marker + ORCA_DISPATCH_STATUS_TASK_MARKER.length
   // A marker at the scan bound must still end its original delimiter line.
-  if (offset < value.length && !/[\r\n]/.test(value[offset]) && /[\r\n]/.test(scan)) {
+  if (
+    offset < value.length &&
+    !isLineBreak(value.charCodeAt(offset)) &&
+    (scan.includes('\n') || scan.includes('\r'))
+  ) {
     return undefined
   }
   if (value.charCodeAt(offset) === 13) {
@@ -132,4 +160,24 @@ export function orcaDispatchTaskBodyOffset(value: string): number | undefined {
     offset++
   }
   return offset
+}
+
+function isLineBreak(code: number): boolean {
+  return code === 10 || code === 13
+}
+
+function isEcmaTrimWhitespace(code: number): boolean {
+  return (
+    code === 0x20 ||
+    (code >= 0x09 && code <= 0x0d) ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
+  )
 }
