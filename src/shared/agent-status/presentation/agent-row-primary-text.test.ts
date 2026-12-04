@@ -85,12 +85,19 @@ describe('sidebar and tab labels for brief-pointer prompts and legacy saved prom
     )
   })
 
-  it('recognizes brief-pointer prompts carrying conditional Codex or Antigravity sandbox hints and rejects arbitrary trailing prose', () => {
+  it('recognizes brief-pointer prompts carrying exact Codex or Antigravity sandbox hints and rejects spoofed or trailing prose', () => {
     for (const cli of ['orca', 'orca-dev'] as const) {
       const base = buildWindowsDispatchBriefPointer('ctx_7a1e3c9b4d2f', cli)
+      const codexHint = windowsSandboxCliEscalationRule(cli, 'worker_done')
+      const agyHint = antigravityOrchestrationSandboxBypassRule(cli, [
+        'brief',
+        ...ANTIGRAVITY_ORCHESTRATION_BYPASS_COMMANDS
+      ])
       const hintedPointers = [
-        `${base} ${windowsSandboxCliEscalationRule(cli, 'worker_done')}`,
-        `${base} ${antigravityOrchestrationSandboxBypassRule(cli, ['brief', ...ANTIGRAVITY_ORCHESTRATION_BYPASS_COMMANDS])}`
+        `${base} ${codexHint}`,
+        `${base} ${codexHint.replaceAll('`', '')}`,
+        `${base} ${agyHint}`,
+        `${base} ${agyHint.replaceAll('`', '')}`
       ]
       for (const pointer of hintedPointers) {
         expect(getOrcaDispatchBriefPointerDispatchId(pointer)).toBe('ctx_7a1e3c9b4d2f')
@@ -112,9 +119,18 @@ describe('sidebar and tab labels for brief-pointer prompts and legacy saved prom
       }
     }
 
-    const withArbitraryTrailingProse = `${buildWindowsDispatchBriefPointer('ctx_7a1e3c9b4d2f', 'orca')} Also refactor foo.ts.`
-    expect(getOrcaDispatchBriefPointerDispatchId(withArbitraryTrailingProse)).toBeNull()
-    expect(isOrcaDispatchPrompt(withArbitraryTrailingProse)).toBe(false)
+    const basePointer = buildWindowsDispatchBriefPointer('ctx_7a1e3c9b4d2f', 'orca')
+    for (const rejected of [
+      `${basePointer} Also refactor foo.ts.`,
+      `${basePointer} On Windows, also refactor foo.ts with escalated permissions.`,
+      `${basePointer} Run only these \`orca orchestration\` commands (\`brief\`, \`worker-start\`) with the terminal sandbox bypassed (\`BypassSandbox: true\`); Antigravity's sandbox blocks Orca runtime access.`
+    ]) {
+      expect(getOrcaDispatchBriefPointerDispatchId(rejected)).toBeNull()
+      expect(isOrcaDispatchPrompt(rejected)).toBe(false)
+      expect(getAgentRowPrimaryText({ prompt: rejected, orchestration: makeOrchestration() })).toBe(
+        rejected
+      )
+    }
   })
 
   it('preserves --dispatch <id> when compacting pointer prompts wrapped in pasted_content tags', () => {
