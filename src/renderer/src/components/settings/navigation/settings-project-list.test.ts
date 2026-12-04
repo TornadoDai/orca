@@ -18,7 +18,7 @@ const local: Repo = {
   addedAt: 0,
   upstream
 }
-const clone = { ...local, id: 'orca-2', path: 'C:\Code\orca-2' }
+const clone = { ...local, id: 'orca-2', path: 'C:/Code/orca-2' }
 const ssh = { ...local, id: 'remote', path: '/home/dev/orca', connectionId: 'devbox' }
 const folder = { ...local, id: 'notes', path: '/code/notes', kind: 'folder' as const }
 const repos = [local, clone, ssh, folder]
@@ -75,5 +75,15 @@ describe('Settings project grouping', () => {
       'github:example/orca::setup:remote': 'devbox',
       'repo:notes': 'notes'
     })
+
+    const repeatedFolders = entries.slice(0, 2).flatMap(({ setups: [setup] }) =>
+      ['Local Linux', 'devbox'].map((host) => ({
+        id: `${host}:${setup.repoId}`,
+        title: 'Atlas',
+        setup,
+        host
+      }))
+    )
+    expect(new Set(getSettingsProjectNameSuffixes(repeatedFolders).values()).size).toBe(4)
   })
 })

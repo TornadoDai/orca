@@ -2292,7 +2292,6 @@
       "showCheckouts": "Show checkouts for {{name}}",
       "addToAnotherHost": "Add to another host…",
       "checkouts": "Checkouts",
-      "hostConnecting": "Connecting",
       "cancelHostSetup": "Cancel host setup",
       "removeCheckout": "Remove checkout {{path}}"
     }

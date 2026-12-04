@@ -5,16 +5,14 @@ import {
   LOCAL_EXECUTION_HOST_ID
 } from '../../../../../../shared/execution-host/execution-host'
 import { buildExecutionHostRegistry } from '../../../../../../shared/execution-host/execution-host-registry'
-import {
-  getExecutionHostHealthLabel,
-  getSshConnectionHealth
-} from '../../../../../../shared/execution-host/execution-host-health'
+import { getSshConnectionHealth } from '../../../../../../shared/execution-host/execution-host-health'
 import { getHostDisplayLabelOverrides } from '../../../../../../shared/execution-host/host-setting-overrides'
 import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '@/store'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
+import { getExecutionHostHealthLabel } from '@/runtime/hosts/display/runtime-host-copy'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../../ui/button'
@@ -164,7 +162,7 @@ export function RepositoryCheckoutsSection({
             : ownerState === 'runtime-unavailable'
               ? t('auto.components.settings.RepositoryPane.hostStateUnknown', 'Unknown')
               : ownerState === 'checking' || ownerState === 'reconnecting'
-                ? t('settings.projects.hostConnecting', 'Connecting')
+                ? t('runtime.health.connecting', 'Connecting')
                 : ownerState === 'disconnected'
                   ? t(
                       'auto.components.settings.RepositoryPane.hostStateDisconnected',
@@ -174,6 +172,7 @@ export function RepositoryCheckoutsSection({
                     ? getExecutionHostHealthLabel(
                         health,
                         hostOption?.blockedReason,
+                        t,
                         hostOption?.vmState
                       )
                     : !health && first.hostId !== LOCAL_EXECUTION_HOST_ID
@@ -260,11 +259,10 @@ export function RepositoryCheckoutsSection({
                           return
                         }
                         setRemovingSetupKey(checkoutKey)
-                        try {
-                          await deleteProjectHostSetup({ setupId: setup.id, hostId: setup.hostId })
-                        } finally {
-                          setRemovingSetupKey(null)
-                        }
+                        await deleteProjectHostSetup({
+                          setupId: setup.id,
+                          hostId: setup.hostId
+                        }).finally(() => setRemovingSetupKey(null))
                       }}
                     >
                       {pending
@@ -300,11 +298,7 @@ export function RepositoryCheckoutsSection({
           onClose={() => setCheckoutToRemove(null)}
           removeProject={async () => {
             setRemovingSetupKey(getSettingsSetupCheckoutKey(checkoutToRemove))
-            try {
-              await removeCheckout(checkoutToRemove)
-            } finally {
-              setRemovingSetupKey(null)
-            }
+            await removeCheckout(checkoutToRemove).finally(() => setRemovingSetupKey(null))
           }}
         />
       ) : null}

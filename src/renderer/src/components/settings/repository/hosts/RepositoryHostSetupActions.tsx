@@ -169,7 +169,7 @@ export function RepositoryHostSetupActions({
           type="button"
           variant="ghost-inset"
           size="sm"
-          className="w-full justify-start px-0"
+          className="w-full justify-start"
           disabled={setupHostOptions.length === 0}
           onClick={() => setIsOpen(true)}
         >

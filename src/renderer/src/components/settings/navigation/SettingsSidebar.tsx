@@ -2,7 +2,6 @@ import type { KeyboardEvent, RefObject } from 'react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
-import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
 import type {
   SettingsNavIcon,
   SettingsNavInstallStatus

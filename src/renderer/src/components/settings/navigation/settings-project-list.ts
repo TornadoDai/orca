@@ -194,15 +194,23 @@ export function getSettingsProjectNameSuffixes(
     hosts.set(hostKey(entry), (hosts.get(hostKey(entry)) ?? 0) + 1)
     folders.set(folderKey(entry), (folders.get(folderKey(entry)) ?? 0) + 1)
   }
-  return new Map(
-    entries.map((entry) => [
-      entry.id,
+  const suffixCounts = new Map<string, number>()
+  const candidates = entries.map((entry) => {
+    const suffix =
       hosts.get(hostKey(entry)) === 1
         ? entry.host
         : folders.get(folderKey(entry)) === 1 &&
             getSettingsCheckoutFolderName(entry.setup) !== entry.title
           ? getSettingsCheckoutFolderName(entry.setup)
           : entry.setup.path
+    const key = JSON.stringify([entry.title, suffix])
+    suffixCounts.set(key, (suffixCounts.get(key) ?? 0) + 1)
+    return { entry, key, suffix }
+  })
+  return new Map(
+    candidates.map(({ entry, key, suffix }) => [
+      entry.id,
+      suffixCounts.get(key) === 1 ? suffix : `${entry.host} · ${entry.setup.path}`
     ])
   )
 }
