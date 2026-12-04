@@ -33,7 +33,7 @@ import {
   selectSettingsCheckoutHostLabel,
   type SettingsProjectNavSection
 } from './SettingsProjectNavRow'
-import { type SettingsProjectHostSelection } from './settings-project-list'
+import type { SettingsProjectHostSelection } from './settings-project-list'
 import { getSettingsProjectNameSuffixes } from './settings-checkout-list'
 
 type NavSection = {
